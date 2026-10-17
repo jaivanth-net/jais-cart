@@ -1,16 +1,37 @@
-# React + Vite
+# 🛒 Jais Cart
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+**Pre-owned Electronic products – buy and sell platform.**
 
-Currently, two official plugins are available:
+Jais Cart is a full-stack marketplace where users can **buy** affordable second-hand electronics or **sell** their old gadgets in a few simple steps.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## ✨ Features
 
-## React Compiler
+- 🔐 User sign up / login with JWT authentication
+- 🧭 Choose your intent: **Buy** or **Sell** electronics
+- 📦 Browse pre-owned electronics with product detail view
+- 📝 List your own gadget for sale with a simple form
+- 🎨 Animated intro splash and modern, responsive UI
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 🧰 Tech Stack
 
-## Expanding the Oxlint configuration
+| Layer    | Technology                                   |
+| -------- | -------------------------------------------- |
+| Frontend | React 19, Vite, Lucide React, Canvas Confetti |
+| Backend  | Node.js, Express 5                            |
+| Database | MongoDB (Mongoose)                            |
+| Auth     | JSON Web Tokens, bcryptjs                     |
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## 🚀 Getting Started
+
+```bash
+git clone https://github.com/jaivanth-net/jais-cart.git
+cd jais-cart
+npm install
+npm run dev:all   # starts the API server and the Vite dev server
+```
+
+Other scripts: `npm run build`, `npm run lint`, `npm start`.
+
+## 👤 Author
+
+**Jaivanth T** – [GitHub](https://github.com/jaivanth-net) · [Portfolio](https://jaivanth-net.github.io/jaivanth-portfolio/)
