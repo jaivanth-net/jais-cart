@@ -31,6 +31,18 @@ function JaisCartApp() {
     if (!user) setIntent(null);
   }, [user]);
 
+  const allowStore = typeof window !== 'undefined' && window.location.search.includes('view=store');
+
+  useEffect(() => {
+    if (user && user.role === 'admin' && !allowStore) {
+      const savedToken = localStorage.getItem('jais_cart_token');
+      if (savedToken) {
+        localStorage.setItem('jais_cart_admin_token', savedToken);
+      }
+      window.location.replace('/admin-portal');
+    }
+  }, [user, allowStore]);
+
   const loadProducts = async () => {
     setProductsLoading(true);
     try {
@@ -59,6 +71,14 @@ function JaisCartApp() {
   // 1) Front page = login / sign up
   if (!user) {
     return <LandingAuthPage onAuthSuccess={() => setIntent(null)} />;
+  }
+
+  if (user.role === 'admin' && !allowStore) {
+    return (
+      <div className="intent-page" aria-busy="true">
+        <Loader2 size={34} className="spin" color="var(--brand)" />
+      </div>
+    );
   }
 
   // 2) Ask whether the user came to buy or sell
