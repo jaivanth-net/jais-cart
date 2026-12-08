@@ -20,7 +20,7 @@ export const verifyToken = (req, res, next) => {
   }
 };
 
-export const verifyAdmin = async (req, res, next) => {
+export const verifyAdminAccount = async (req, res, next) => {
   try {
     if (!req.user) {
       return res.status(401).json({ success: false, message: 'Authentication required.' });
@@ -32,6 +32,8 @@ export const verifyAdmin = async (req, res, next) => {
         return res.status(403).json({ success: false, message: 'Forbidden. Admin access only.' });
       }
       req.user.role = dbUser.role;
+      req.user.username = dbUser.username;
+      req.user.phoneOrEmail = dbUser.phoneOrEmail;
       return next();
     }
 
@@ -42,4 +44,17 @@ export const verifyAdmin = async (req, res, next) => {
   } catch (err) {
     return res.status(500).json({ success: false, message: 'Admin verification failed.' });
   }
+};
+
+export const verifyAdmin = async (req, res, next) => {
+  await verifyAdminAccount(req, res, () => {
+    if (!req.user.adminPinVerified) {
+      return res.status(403).json({
+        success: false,
+        code: 'PIN_REQUIRED',
+        message: 'Admin Security Code verification required.'
+      });
+    }
+    return next();
+  });
 };
