@@ -8,6 +8,7 @@ import BuyElectronicsView from './components/BuyElectronicsView';
 import SellElectronicsForm from './components/SellElectronicsForm';
 import ProductDetailModal from './components/ProductDetailModal';
 import Footer from './components/Footer';
+import AdminPortalPage from './components/AdminPortalPage';
 import { api } from './services/api';
 import { INITIAL_PRODUCTS } from './data/mockItems';
 import { normalizeProduct } from './utils/products';
@@ -104,6 +105,11 @@ function JaisCartApp() {
 }
 
 export default function App() {
+  const isAdminRoute = typeof window !== 'undefined' && window.location.pathname.startsWith('/admin-portal');
+  if (isAdminRoute) {
+    return <AdminPortalPage />;
+  }
+
   return (
     <AuthProvider>
       <JaisCartApp />
