@@ -11,7 +11,8 @@ import {
   Plus,
   ArrowLeft,
   Cpu,
-  Search
+  Search,
+  KeyRound
 } from 'lucide-react';
 
 const API_BASE_URL =
@@ -130,6 +131,10 @@ export default function AdminPortalPage() {
   const [token, setToken] = useState(() => localStorage.getItem(ADMIN_TOKEN_KEY) || '');
   const [adminUser, setAdminUser] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [pinVerified, setPinVerified] = useState(false);
+  const [securityCode, setSecurityCode] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
 
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -186,11 +191,17 @@ export default function AdminPortalPage() {
         const res = await fetch(`${API_BASE_URL}/admin/me`, { headers: authHeaders(token) }).then((r) => r.json());
         if (res.success && res.user?.role === 'admin') {
           setAdminUser(res.user);
-          await loadDashboard(token);
+          if (res.pinVerified) {
+            setPinVerified(true);
+            await loadDashboard(token);
+          } else {
+            setPinVerified(false);
+          }
         } else {
           localStorage.removeItem(ADMIN_TOKEN_KEY);
           setToken('');
           setAdminUser(null);
+          setPinVerified(false);
         }
       } catch {
         localStorage.removeItem(ADMIN_TOKEN_KEY);
@@ -218,8 +229,10 @@ export default function AdminPortalPage() {
         localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
         setToken(res.token);
         setAdminUser(res.user);
+        setPinVerified(false);
+        setPinError('');
+        setSecurityCode('');
         setPassword('');
-        await loadDashboard(res.token);
       } else {
         setLoginError(res.message || 'Admin login failed.');
       }
@@ -230,11 +243,41 @@ export default function AdminPortalPage() {
     }
   };
 
+  const handleVerifyPin = async (e) => {
+    e.preventDefault();
+    setPinError('');
+    setPinBusy(true);
+    try {
+      const res = await fetch(`${API_BASE_URL}/admin/verify-pin`, {
+        method: 'POST',
+        headers: authHeaders(token),
+        body: JSON.stringify({ pin: securityCode })
+      }).then((r) => r.json());
+
+      if (res.success && res.token) {
+        localStorage.setItem(ADMIN_TOKEN_KEY, res.token);
+        setToken(res.token);
+        setPinVerified(true);
+        setSecurityCode('');
+        await loadDashboard(res.token);
+      } else {
+        setPinError(res.message || 'Incorrect Security Code.');
+      }
+    } catch {
+      setPinError('Unable to verify Security Code. Please try again.');
+    } finally {
+      setPinBusy(false);
+    }
+  };
+
   const handleLogout = () => {
     localStorage.removeItem(ADMIN_TOKEN_KEY);
     localStorage.removeItem('jais_cart_token');
     setToken('');
     setAdminUser(null);
+    setPinVerified(false);
+    setSecurityCode('');
+    setPinError('');
     setUsers([]);
     setProducts([]);
   };
@@ -414,6 +457,90 @@ export default function AdminPortalPage() {
               style={{ ...btnSecondary, width: '100%', justifyContent: 'center', marginTop: '14px' }}
             >
               <ArrowLeft size={15} /> Back to Store
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!pinVerified) {
+    return (
+      <div style={{ ...pageBg, display: 'grid', placeItems: 'center', padding: '24px' }}>
+        <div style={{ width: '100%', maxWidth: '430px' }}>
+          <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginBottom: '22px' }}>
+            <div style={brandLogoBox}>
+              <Cpu size={22} color="#fb923c" />
+            </div>
+            <div>
+              <div style={{ fontSize: '22px', fontWeight: 800, letterSpacing: '0.04em', lineHeight: 1.1 }}>
+                <span style={{ color: '#ffffff' }}>JAI&apos;S </span>
+                <span style={{ color: '#f97316' }}>CART</span>
+              </div>
+              <div style={{ fontSize: '10px', color: '#fdba74', letterSpacing: '0.14em', marginTop: '2px' }}>
+                • ADMIN SECURITY LOCK
+              </div>
+            </div>
+          </div>
+
+          <div style={{ ...cardStyle, padding: '30px' }}>
+            <div style={{ marginBottom: '18px' }}>
+              <span style={pillBadge}>
+                <KeyRound size={12} /> Step 2 of 2 • Security Lock
+              </span>
+              <h1 style={{ margin: '12px 0 6px', fontSize: '22px', fontWeight: 800 }}>Enter Security Code</h1>
+              <p style={{ color: '#d6c3b3', fontSize: '13px', margin: 0 }}>
+                Signed in as <strong style={{ color: '#fdba74' }}>{adminUser.username}</strong>. Enter your secret Admin Security Code to unlock the Admin Panel.
+              </p>
+            </div>
+
+            {pinError && (
+              <div
+                style={{
+                  background: 'rgba(69, 10, 10, 0.75)',
+                  border: '1px solid rgba(239, 68, 68, 0.45)',
+                  color: '#fecaca',
+                  padding: '10px 12px',
+                  borderRadius: '10px',
+                  marginBottom: '14px',
+                  fontSize: '13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px'
+                }}
+              >
+                <AlertCircle size={16} />
+                <span>{pinError}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleVerifyPin} style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '12px', color: '#fdba74', marginBottom: '6px', fontWeight: 600 }}>
+                  Admin Security Code
+                </label>
+                <input
+                  type="password"
+                  required
+                  autoFocus
+                  value={securityCode}
+                  onChange={(e) => setSecurityCode(e.target.value)}
+                  placeholder="Enter secret security code"
+                  style={{ ...inputStyle, letterSpacing: '0.18em', fontSize: '16px', textAlign: 'center' }}
+                />
+              </div>
+              <button type="submit" disabled={pinBusy} style={{ ...btnPrimary, justifyContent: 'center', marginTop: '4px', padding: '12px 18px' }}>
+                <Lock size={17} />
+                {pinBusy ? 'Unlocking...' : 'Unlock Admin Panel'}
+              </button>
+            </form>
+
+            <button
+              type="button"
+              onClick={handleLogout}
+              style={{ ...btnDanger, width: '100%', justifyContent: 'center', marginTop: '14px' }}
+            >
+              <LogOut size={15} /> Sign Out
             </button>
           </div>
         </div>
@@ -720,4 +847,4 @@ export default function AdminPortalPage() {
       </div>
     </div>
   );
-      }
+          }
