@@ -59,7 +59,7 @@ router.post('/signup', async (req, res) => {
       });
 
       const token = jwt.sign(
-        { id: newUser._id.toString(), username: newUser.username, phoneOrEmail: newUser.phoneOrEmail },
+        { id: newUser._id.toString(), username: newUser.username, phoneOrEmail: newUser.phoneOrEmail, role: newUser.role },
         JWT_SECRET,
         { expiresIn: '7d' }
       );
@@ -71,7 +71,8 @@ router.post('/signup', async (req, res) => {
         user: {
           id: newUser._id.toString(),
           username: newUser.username,
-          phoneOrEmail: newUser.phoneOrEmail
+          phoneOrEmail: newUser.phoneOrEmail,
+          role: newUser.role
         }
       });
     }
@@ -134,7 +135,7 @@ router.post('/login', async (req, res) => {
       }
 
       const token = jwt.sign(
-        { id: user._id.toString(), username: user.username, phoneOrEmail: user.phoneOrEmail },
+        { id: user._id.toString(), username: user.username, phoneOrEmail: user.phoneOrEmail, role: user.role },
         JWT_SECRET,
         { expiresIn: '7d' }
       );
@@ -146,7 +147,8 @@ router.post('/login', async (req, res) => {
         user: {
           id: user._id.toString(),
           username: user.username,
-          phoneOrEmail: user.phoneOrEmail
+          phoneOrEmail: user.phoneOrEmail,
+          role: user.role
         }
       });
     }
