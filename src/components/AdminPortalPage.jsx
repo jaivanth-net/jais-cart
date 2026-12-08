@@ -158,6 +158,7 @@ export default function AdminPortalPage() {
 
   const handleLogout = () => {
     localStorage.removeItem(ADMIN_TOKEN_KEY);
+    localStorage.removeItem('jais_cart_token');
     setToken('');
     setAdminUser(null);
     setUsers([]);
@@ -336,7 +337,7 @@ export default function AdminPortalPage() {
             <button onClick={() => loadDashboard()} style={btnSecondary}>
               <RefreshCw size={15} /> Refresh
             </button>
-            <button onClick={() => (window.location.href = '/')} style={btnSecondary}>
+            <button onClick={() => (window.location.href = '/?view=store')} style={btnSecondary}>
               <ArrowLeft size={15} /> Store
             </button>
             <button onClick={handleLogout} style={{ ...btnSecondary, borderColor: '#7f1d1d', color: '#fca5a5' }}>
@@ -509,4 +510,4 @@ export default function AdminPortalPage() {
       </div>
     </div>
   );
-    }
+                }
