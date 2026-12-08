@@ -2,11 +2,12 @@ import express from 'express';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import User from '../models/User.js';
 import { DataStore } from '../dataStore.js';
-import { verifyToken, verifyAdmin } from '../middleware/authMiddleware.js';
+import { verifyToken, verifyAdminAccount, verifyAdmin } from '../middleware/authMiddleware.js';
 
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'jais_cart_secret_key_2026';
@@ -14,8 +15,20 @@ const DB_FILE = path.join(process.cwd(), 'server', 'db_data.json');
 
 const isMongoConnected = () => mongoose.connection.readyState === 1;
 
+// Simple in-memory rate limit for failed PIN attempts (5 attempts -> 15 min lockout)
+const pinAttempts = new Map();
+const MAX_PIN_ATTEMPTS = 5;
+const LOCKOUT_MS = 15 * 60 * 1000;
+
+function safeEqual(a, b) {
+  const bufA = Buffer.from(String(a));
+  const bufB = Buffer.from(String(b));
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 // @route   POST /api/admin/login
-// @desc    Restricted admin-only login
+// @desc    Step 1: Restricted admin-only login (still requires Security Code in Step 2)
 router.post('/login', async (req, res) => {
   try {
     const { phoneOrEmailOrUsername, password } = req.body;
@@ -67,14 +80,21 @@ router.post('/login', async (req, res) => {
     }
 
     const token = jwt.sign(
-      { id: user._id.toString(), username: user.username, phoneOrEmail: user.phoneOrEmail, role: user.role },
+      {
+        id: user._id.toString(),
+        username: user.username,
+        phoneOrEmail: user.phoneOrEmail,
+        role: user.role,
+        adminPinVerified: false
+      },
       JWT_SECRET,
-      { expiresIn: '7d' }
+      { expiresIn: '2h' }
     );
 
     return res.status(200).json({
       success: true,
-      message: 'Admin login successful.',
+      pinRequired: true,
+      message: 'Credentials verified. Please enter your Admin Security Code.',
       token,
       user: {
         id: user._id.toString(),
@@ -91,12 +111,86 @@ router.post('/login', async (req, res) => {
   }
 });
 
-// @route   GET /api/admin/me
-// @desc    Verify admin session
-router.get('/me', verifyToken, verifyAdmin, (req, res) => {
+// @route   POST /api/admin/verify-pin
+// @desc    Step 2: Verify Admin Security Code (from ADMIN_PIN env var) and unlock admin session
+router.post('/verify-pin', verifyToken, verifyAdminAccount, (req, res) => {
+  const configuredPin = (process.env.ADMIN_PIN || '').trim();
+  if (!configuredPin) {
+    return res.status(500).json({
+      success: false,
+      message: 'Admin Security Code is not configured on the server.'
+    });
+  }
+
+  const key = `${req.user.id}:${req.ip || 'unknown'}`;
+  const record = pinAttempts.get(key) || { count: 0, lockedUntil: 0 };
+  const now = Date.now();
+
+  if (record.lockedUntil > now) {
+    const minsLeft = Math.ceil((record.lockedUntil - now) / 60000);
+    return res.status(429).json({
+      success: false,
+      message: `Too many wrong attempts. Admin lock is active for ${minsLeft} more minute(s).`
+    });
+  }
+
+  const submittedPin = String(req.body?.pin || '').trim();
+  if (!submittedPin || !safeEqual(submittedPin, configuredPin)) {
+    const nextCount = record.count + 1;
+    if (nextCount >= MAX_PIN_ATTEMPTS) {
+      pinAttempts.set(key, { count: 0, lockedUntil: now + LOCKOUT_MS });
+      return res.status(429).json({
+        success: false,
+        message: 'Too many wrong Security Code attempts. Locked for 15 minutes.'
+      });
+    }
+    pinAttempts.set(key, { count: nextCount, lockedUntil: 0 });
+    return res.status(401).json({
+      success: false,
+      message: `Incorrect Security Code. ${MAX_PIN_ATTEMPTS - nextCount} attempt(s) remaining.`
+    });
+  }
+
+  pinAttempts.delete(key);
+
+  const unlockedToken = jwt.sign(
+    {
+      id: req.user.id,
+      username: req.user.username,
+      phoneOrEmail: req.user.phoneOrEmail,
+      role: 'admin',
+      adminPinVerified: true
+    },
+    JWT_SECRET,
+    { expiresIn: '12h' }
+  );
+
   return res.status(200).json({
     success: true,
-    user: req.user
+    pinVerified: true,
+    message: 'Admin session unlocked.',
+    token: unlockedToken,
+    user: {
+      id: req.user.id,
+      username: req.user.username,
+      phoneOrEmail: req.user.phoneOrEmail,
+      role: 'admin'
+    }
+  });
+});
+
+// @route   GET /api/admin/me
+// @desc    Check admin account and whether Security Code has been unlocked
+router.get('/me', verifyToken, verifyAdminAccount, (req, res) => {
+  return res.status(200).json({
+    success: true,
+    pinVerified: Boolean(req.user.adminPinVerified),
+    user: {
+      id: req.user.id,
+      username: req.user.username,
+      phoneOrEmail: req.user.phoneOrEmail,
+      role: req.user.role
+    }
   });
 });
 
